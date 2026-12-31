@@ -43,6 +43,20 @@
       "computedHash": "2f215126499d29a733be980ef9ce8f4ffb5f25a8831aec965d86c0cd21b2c5d2",
       "via": "@antfu/skills"
     },
+    "dotenv": {
+      "source": "dotenv",
+      "sourceType": "node_modules",
+      "skillPath": "skills/dotenv/SKILL.md",
+      "version": "17.4.2",
+      "computedHash": "7580a9737aebb75d98d174bed9b3545586db2d3a112f0fe69c8b79eecfd5ce99"
+    },
+    "dotenvx": {
+      "source": "dotenv",
+      "sourceType": "node_modules",
+      "skillPath": "skills/dotenvx/SKILL.md",
+      "version": "17.4.2",
+      "computedHash": "851072ff03649019eeadb9780b87eacdc3e0b39b8407105354144f692ebc699b"
+    },
     "dry-refactoring": {
       "source": "kucherenko/jscpd",
       "sourceType": "github",
@@ -91,6 +105,13 @@
       "skillPath": "skills/improve/SKILL.md",
       "computedHash": "39a9358732dcff385e9e4d3e60b4547856f834e54a58b35e455aa9bd49928c13",
       "via": "@antfu/skills"
+    },
+    "mcpdo": {
+      "source": "@modelcontextprotocol/inspector",
+      "sourceType": "node_modules",
+      "skillPath": "skills/mcpdo/SKILL.md",
+      "version": "2.21.0",
+      "computedHash": "cd2a7684d998c4dc6ab3beabb548bdde5a532aa8be57a86e26c3337e1195f500"
     },
     "nuxt-modules": {
       "source": "onmax/nuxt-skills",
