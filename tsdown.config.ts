@@ -8,6 +8,9 @@ export default defineConfig({
   ],
   dts: true,
   exports: false,
+  outputOptions: {
+    chunkFileNames: '[name].mjs',
+  },
   publint: true,
   plugins: [
     StaleGuardRecorder(),
