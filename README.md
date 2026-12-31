@@ -1,4 +1,4 @@
-# @ospoon/echarts-mcp-server
+# @spoonly/echarts-mcp-server
 
 Generate 800 × 600 PNG charts through the Model Context Protocol (MCP).
 Supports `bar`, `line`, `pie`, `scatter`, `funnel`, `tree`, `treemap`, and
@@ -10,10 +10,10 @@ Requires Node.js 22 or newer with npm/npx. Run the published package directly:
 
 ```sh
 # stdio: usually launched by your MCP client.
-npx -y @ospoon/echarts-mcp-server --stdio
+npx -y @spoonly/echarts-mcp-server --stdio
 
 # Streamable HTTP at http://127.0.0.1:8081/mcp.
-npx -y @ospoon/echarts-mcp-server
+npx -y @spoonly/echarts-mcp-server
 ```
 
 No repository checkout or pnpm installation is needed. On first use, npx downloads
@@ -30,7 +30,7 @@ For an MCP client that supports `mcpServers`, add this stdio server configuratio
   "mcpServers": {
     "echarts": {
       "command": "npx",
-      "args": ["-y", "@ospoon/echarts-mcp-server", "--stdio"],
+      "args": ["-y", "@spoonly/echarts-mcp-server", "--stdio"],
       "env": {
         "STORAGE_MODE": "local",
         "STORAGE_LOCAL_DIR": "/absolute/path/to/charts"
@@ -44,7 +44,7 @@ Replace `STORAGE_LOCAL_DIR` with your desired image directory. `--stdio` is requ
 for clients that launch the process; without it, the server starts in HTTP mode.
 The `-y` option avoids an installation confirmation prompt during client startup.
 
-For an HTTP client, run `npx -y @ospoon/echarts-mcp-server` and configure the client
+For an HTTP client, run `npx -y @spoonly/echarts-mcp-server` and configure the client
 to use the Streamable HTTP endpoint `http://127.0.0.1:8081/mcp`.
 HTTP listens on the loopback interface. `SERVER_PORT` defaults to `8081`.
 Each HTTP POST uses its own MCP server and transport; no session ID is needed.
@@ -112,7 +112,7 @@ See [.env.example](./.env.example) for all settings. Never commit credentials.
 
 ```ts
 import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js'
-import { createServer } from '@ospoon/echarts-mcp-server'
+import { createServer } from '@spoonly/echarts-mcp-server'
 
 const server = createServer()
 await server.connect(new StdioServerTransport())

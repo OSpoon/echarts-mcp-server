@@ -1,5 +1,5 @@
 {
-  "name": "@ospoon/echarts-mcp-server",
+  "name": "@spoonly/echarts-mcp-server",
   "type": "module",
   "version": "0.0.0",
   "packageManager": "pnpm@12.8.1",
