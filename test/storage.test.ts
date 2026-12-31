@@ -1,7 +1,7 @@
 import { Buffer } from 'node:buffer'
 import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
-import { join, resolve } from 'node:path'
+import { basename, join, resolve } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { saveImage } from '../src/storage'
 
@@ -54,7 +54,7 @@ describe('local storage', () => {
   })
 
   it('resolves relative paths from the working directory', async () => {
-    const relative = `tmp/${directory.split('/').at(-1)}`
+    const relative = join('tmp', basename(directory))
     vi.stubEnv('STORAGE_LOCAL_DIR', relative)
     try {
       const path = await saveImage(image)
