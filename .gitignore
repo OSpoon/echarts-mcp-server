@@ -12,3 +12,7 @@ node_modules
 temp
 .eslintcache
 .agents/skills
+.env
+.env.*
+!.env.example
+tmp

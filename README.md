@@ -1,50 +1,183 @@
-# pkg-placeholder
+# @ospoon/echarts-mcp-server
 
-[![npm version][npm-version-src]][npm-version-href]
-[![npm downloads][npm-downloads-src]][npm-downloads-href]
-[![bundle][bundle-src]][bundle-href]
-[![JSDocs][jsdocs-src]][jsdocs-href]
-[![License][license-src]][license-href]
+Generate 800 × 600 PNG charts through the Model Context Protocol (MCP).
+Supports `bar`, `line`, `pie`, `scatter`, `funnel`, `tree`, `treemap`, and
+`sunburst`, with `light`, `dark`, `vintage`, and `macarons` themes.
 
-_description_
+## Quick start
 
-## Maintainer
+Requires Node.js 22 or newer with npm/npx. Run the published package directly:
 
-[小鑫同学 (OSpoon)](https://github.com/OSpoon) · [Website](https://ospoon.cn)
+```sh
+# stdio: usually launched by your MCP client.
+npx -y @ospoon/echarts-mcp-server --stdio
 
-## Initialize
+# Streamable HTTP at http://127.0.0.1:8081/mcp.
+npx -y @ospoon/echarts-mcp-server
+```
 
-After installing dependencies, run `pnpm run init` to set the package name, description, maintainer details, and GitHub repository.
+No repository checkout or pnpm installation is needed. On first use, npx downloads
+this package and its runtime dependencies. Rendering uses node-canvas; if a prebuilt
+binary is unavailable, see the native build prerequisites in the
+[node-canvas v3 documentation](https://github.com/Automattic/node-canvas/blob/v3.2.5/Readme.md#compiling).
 
-## Note for Developers
+## MCP client configuration
 
-This starter recommands using [npm Trusted Publisher](https://github.com/e18e/ecosystem-issues/issues/201), where the release is done on CI to ensure the security of the packages.
+For an MCP client that supports `mcpServers`, add this stdio server configuration:
 
-To do so, you need to run `pnpm publish` manually for the very first time to create the package on npm, and then go to `https://www.npmjs.com/package/<your-package-name>/access` to set the connection to your GitHub repo.
+```json
+{
+  "mcpServers": {
+    "echarts": {
+      "command": "npx",
+      "args": ["-y", "@ospoon/echarts-mcp-server", "--stdio"],
+      "env": {
+        "STORAGE_MODE": "local",
+        "STORAGE_LOCAL_DIR": "/absolute/path/to/charts"
+      }
+    }
+  }
+}
+```
 
-Then for the future releases, you can run `pnpm run release` to do the release and the GitHub Actions will take care of the release process.
+Replace `STORAGE_LOCAL_DIR` with your desired image directory. `--stdio` is required
+for clients that launch the process; without it, the server starts in HTTP mode.
+The `-y` option avoids an installation confirmation prompt during client startup.
 
-## Sponsors
+For an HTTP client, run `npx -y @ospoon/echarts-mcp-server` and configure the client
+to use the Streamable HTTP endpoint `http://127.0.0.1:8081/mcp`.
+HTTP listens on the loopback interface. `SERVER_PORT` defaults to `8081`.
+Each HTTP POST uses its own MCP server and transport; no session ID is needed.
+GET and DELETE on `/mcp` return 405. GET `/` is a health check.
 
-<p align="center">
-  <a href="https://github.com/sponsors/OSpoon">
-    <img src="https://img.shields.io/github/sponsors/OSpoon?style=flat" alt="GitHub Sponsors"/>
-  </a>
-</p>
+The CLI loads `.env` from its working directory; existing environment variables
+take precedence over values in that file. For MCP clients, pass configuration
+through the `env` object so it does not depend on the client's working directory.
+Diagnostics go to stderr so stdio stdout contains only MCP messages.
+
+## get-chart
+
+```json
+{
+  "title": "Fruit sales",
+  "type": "bar",
+  "seriesName": "Sales",
+  "data": [["Apple", 100], ["Banana", 200], ["Cherry", 300]],
+  "xAxisName": "Fruit",
+  "yAxisName": "Sales (USD)",
+  "theme": "light"
+}
+```
+
+`title`, `type`, `seriesName`, and `data` are required. Axis names and theme are
+optional; the default theme is `light`.
+
+- Bar, line, and scatter accept two-element rows of strings or finite numbers.
+  Values within each dimension must have the same type.
+- Pie and funnel accept `[name, value]` rows, with a string or finite numeric name
+  and a finite numeric value.
+- Tree, treemap, and sunburst accept nodes with a string `name`, finite numeric
+  `value`, and optional recursive `children`, for example:
+  `[{"name":"A","value":100,"children":[{"name":"A1","value":40}]}]`.
+
+Success returns one MCP text item containing a local absolute path or S3 URL.
+Open the returned file or URL to view the PNG.
+Generation and storage failures return a tool result with `isError: true`.
+Local paths refer to the server's filesystem; remote clients need shared file
+access or S3 storage to retrieve the image.
+
+## Storage
+
+By default, `STORAGE_MODE=local` writes PNGs into `tmp/`. Relative
+`STORAGE_LOCAL_DIR` paths resolve against the process working directory, both
+when running source and built code. Images are retained until you remove them.
+
+Set `STORAGE_MODE=s3` for AWS S3 or an S3-compatible provider such as BOS, COS,
+OSS, or MinIO. Set `S3_BUCKET` and `S3_REGION` (or `AWS_REGION`), plus
+`S3_ENDPOINT` for a custom provider. `S3_FORCE_PATH_STYLE=true` enables path-style
+requests. Credentials use the AWS SDK default chain, including
+`AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, and optional `AWS_SESSION_TOKEN`.
+
+| Setting | Behavior |
+| --- | --- |
+| `STORAGE_URL_MODE=public` | Default. Requires `S3_PUBLIC_BASE_URL` and publicly readable objects. |
+| `STORAGE_URL_MODE=signed` | Returns a temporary signed GET URL; no public base URL is needed. |
+| `STORAGE_URL_EXPIRES_IN` | Signed URL lifetime in seconds: 1–604800, default 3600. |
+
+Objects are uploaded as `image/png` under `charts/`. Public mode does not modify
+bucket access policies or object ACLs. S3 URL settings are ignored in local mode.
+See [.env.example](./.env.example) for all settings. Never commit credentials.
+
+## Library
+
+```ts
+import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js'
+import { createServer } from '@ospoon/echarts-mcp-server'
+
+const server = createServer()
+await server.connect(new StdioServerTransport())
+```
+
+Importing the library does not start a listener or load `.env`.
+
+## Development
+
+The following commands are for contributors working from a repository checkout.
+Use pnpm 12.8.1 as pinned in `package.json`. `pnpm install` downloads the pinned
+development runtime, Node.js 24.22.1, without changing your global Node.js version.
+The first installation requires network access.
+
+```sh
+pnpm install --frozen-lockfile
+# Create local configuration without overwriting an existing .env.
+cp -n .env.example .env
+pnpm build
+
+# Run the source server.
+pnpm start
+pnpm start:stdio
+
+# Run the build locally.
+node dist/cli.mjs
+node dist/cli.mjs --stdio
+```
+
+### Debug with MCP Inspector
+
+```sh
+# HTTP: run each command in a separate terminal.
+pnpm start
+pnpm inspect
+
+# stdio: Inspector launches the source server automatically.
+pnpm inspect:stdio
+```
+
+Inspector is a locked development dependency installed by `pnpm install`.
+Open the browser URL it prints (web UI port 6274 by default), select the configured
+server, connect, then run `get-chart` in Tools. `pnpm inspect` connects to
+`http://127.0.0.1:8081/mcp`; if you change `SERVER_PORT`, update the server URL in
+Inspector to match. `pnpm inspect:stdio` needs no separate `pnpm start` process.
+
+### Checks
+
+```sh
+pnpm dev
+pnpm lint
+pnpm knip
+pnpm test --run
+pnpm typecheck
+pnpm build
+```
+
+`pnpm dev` rebuilds on changes. Tests cover all chart types and themes, input
+validation, local storage, mocked S3 operations, and real HTTP/stdio MCP clients.
+API snapshots track the public library export.
 
 ## License
 
-[MIT](./LICENSE.md) License © [Anthony Fu](https://github.com/antfu) and [小鑫同学](https://github.com/OSpoon)
-
-<!-- Badges -->
-
-[npm-version-src]: https://img.shields.io/npm/v/pkg-placeholder?style=flat&colorA=080f12&colorB=1fa669
-[npm-version-href]: https://npmx.dev/package/pkg-placeholder
-[npm-downloads-src]: https://img.shields.io/npm/dm/pkg-placeholder?style=flat&colorA=080f12&colorB=1fa669
-[npm-downloads-href]: https://npmx.dev/package/pkg-placeholder
-[bundle-src]: https://img.shields.io/bundlephobia/minzip/pkg-placeholder?style=flat&colorA=080f12&colorB=1fa669&label=minzip
-[bundle-href]: https://bundlephobia.com/result?p=pkg-placeholder
-[license-src]: https://img.shields.io/github/license/OSpoon/pkg-placeholder.svg?style=flat&colorA=080f12&colorB=1fa669
-[license-href]: https://github.com/OSpoon/pkg-placeholder/blob/main/LICENSE.md
-[jsdocs-src]: https://img.shields.io/badge/jsdocs-reference-080f12?style=flat&colorA=080f12&colorB=1fa669
-[jsdocs-href]: https://www.jsdocs.io/package/pkg-placeholder
+The starter and new project code use [MIT](./LICENSE.md).
+Code adapted from Apache ECharts MCP retains its Apache-2.0 notices; see
+[LICENSE-APACHE](./LICENSE-APACHE) and [NOTICE](./NOTICE).
+The package declares `(MIT AND Apache-2.0)` because both sets of terms apply to
+the included portions; this is not a choice between licenses.

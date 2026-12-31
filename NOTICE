@@ -1,0 +1,6 @@
+This project includes code adapted from Apache ECharts MCP, licensed under
+the Apache License, Version 2.0. Original attribution notices are retained
+in the adapted source files. See LICENSE-APACHE for the upstream license.
+
+The adapted files have been rewritten in TypeScript, with changes to chart
+validation, rendering cleanup, storage, and MCP transport handling.
