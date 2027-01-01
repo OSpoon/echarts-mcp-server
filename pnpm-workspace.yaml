@@ -46,6 +46,7 @@ catalog:
   '@aws-sdk/s3-request-presigner': ^3.1200.0
   '@modelcontextprotocol/sdk': ^1.32.3
   '@types/express': ^5.0.6
+  '@vitest/coverage-v8': 5.0.4
   canvas: ^3.2.5
   dotenv: ^17.4.2
   echarts: ^6.1.0

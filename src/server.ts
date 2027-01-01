@@ -19,9 +19,18 @@
 // Modified: rewritten in TypeScript with validation and resource lifecycle fixes.
 
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
+import { ZodError } from 'zod'
 import { version } from '../package.json'
 import { chartInputSchema, renderChart } from './chart'
 import { saveImage } from './storage'
+
+function formatChartError(error: unknown): string {
+  if (error instanceof ZodError)
+    return `Invalid chart input: ${error.issues.map(issue => issue.message).join('; ')}`
+  if (error instanceof Error)
+    return `Invalid chart input: ${error.message}`
+  return 'Failed to generate chart. Check input data.'
+}
 
 export function createServer(): McpServer {
   const server = new McpServer({ name: 'echarts', version })
@@ -29,13 +38,21 @@ export function createServer(): McpServer {
     description: 'Generate an 800 × 600 PNG chart with Apache ECharts and return its local path or S3 URL.',
     inputSchema: chartInputSchema,
   }, async (input) => {
+    let image
     try {
-      const url = await saveImage(renderChart(input))
+      image = renderChart(input)
+    }
+    catch (error) {
+      console.error('Failed to generate chart:', error)
+      return { isError: true, content: [{ type: 'text', text: formatChartError(error) }] }
+    }
+    try {
+      const url = await saveImage(image)
       return { content: [{ type: 'text', text: url }] }
     }
     catch (error) {
-      console.error('Failed to generate or save chart:', error)
-      return { isError: true, content: [{ type: 'text', text: 'Failed to generate or save chart. Check input data and server storage configuration.' }] }
+      console.error('Failed to save chart:', error)
+      return { isError: true, content: [{ type: 'text', text: 'Failed to save chart image. Check server storage configuration.' }] }
     }
   })
   return server

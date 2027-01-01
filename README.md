@@ -1,8 +1,11 @@
 # @spoonly/echarts-mcp-server
 
 Generate 800 × 600 PNG charts through the Model Context Protocol (MCP).
-Supports `bar`, `line`, `pie`, `scatter`, `funnel`, `tree`, `treemap`, and
-`sunburst`, with `light`, `dark`, `vintage`, and `macarons` themes.
+Supports `bar`, `line`, `pie`, `scatter`, `funnel`, `tree`, `treemap`,
+`sunburst`, `radar`, `heatmap`, `candlestick`, `boxplot`, `gauge`, `sankey`, and
+`graph`, plus multi-series and combo cartesian charts (`stack`, `smooth`,
+`areaStyle`, dual Y axis), with `light`, `dark`, `vintage`, and `macarons`
+themes.
 
 ## Quick start
 
@@ -69,16 +72,38 @@ Diagnostics go to stderr so stdio stdout contains only MCP messages.
 }
 ```
 
-`title`, `type`, `seriesName`, and `data` are required. Axis names and theme are
-optional; the default theme is `light`.
+`title` and `type` are required, together with either `data` (single-series) or
+`series` (multi-series cartesian). Axis names, `yAxisRightName`, `indicators`,
+`seriesName`, and `theme` are optional; the default theme is `light`.
 
 - Bar, line, and scatter accept two-element rows of strings or finite numbers.
   Values within each dimension must have the same type.
-- Pie and funnel accept `[name, value]` rows, with a string or finite numeric name
-  and a finite numeric value.
+  They also accept a `series` array for grouped, stacked, smoothed, area, and
+  dual-Y-axis combo charts (e.g. `bar` + `line`):
+  ```json
+  {
+    "title": "Revenue vs Margin",
+    "type": "bar",
+    "yAxisName": "Revenue",
+    "yAxisRightName": "Margin %",
+    "series": [
+      { "name": "Revenue", "type": "bar", "data": [["Q1", 100], ["Q2", 140]] },
+      { "name": "Margin", "type": "line", "data": [["Q1", 20], ["Q2", 25]], "yAxisIndex": 1, "smooth": true }
+    ]
+  }
+  ```
+- Pie, funnel, and gauge accept `[name, value]` rows, with a string or finite
+  numeric name and a finite numeric value.
 - Tree, treemap, and sunburst accept nodes with a string `name`, finite numeric
   `value`, and optional recursive `children`, for example:
   `[{"name":"A","value":100,"children":[{"name":"A1","value":40}]}]`.
+- Radar requires `indicators` (`[{"name":"Speed","max":100}]`) and `data` items
+  `[{"name":"Plan A","value":[80]}]`.
+- Heatmap accepts `[x, y, value]` rows.
+- Candlestick accepts `[category, open, close, lowest, highest]` rows.
+- Boxplot accepts `[category, min, Q1, median, Q3, max]` rows.
+- Sankey accepts `{ "nodes": [{ "name": "A" }], "links": [{ "source": "A", "target": "B", "value": 10 }] }`.
+- Graph accepts `{ "nodes": [{ "name": "A", "value": 10, "category": 0, "symbolSize": 30 }], "links": [{ "source": "A", "target": "B", "value": 5 }], "categories": [{ "name": "Group" }] }`.
 
 Success returns one MCP text item containing a local absolute path or S3 URL.
 Open the returned file or URL to view the PNG.

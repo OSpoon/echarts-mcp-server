@@ -18,11 +18,21 @@
 */
 // Modified: rewritten in TypeScript with validation and resource lifecycle fixes.
 
-import type { EChartsOption, SeriesOption, XAXisComponentOption, YAXisComponentOption } from 'echarts'
+import type { EChartsOption } from 'echarts'
 import type { Buffer } from 'node:buffer'
+import type { ChartInput, ChartParsed } from './charts/shared'
 import { createCanvas } from 'canvas'
 import * as echarts from 'echarts'
-import { z } from 'zod'
+import { buildMultiSeriesCartesian, buildSingleCartesianOption } from './charts/cartesian'
+import { buildHeatmapOption } from './charts/heatmap'
+import { buildHierarchyOption } from './charts/hierarchy'
+import { buildProportionOption } from './charts/proportion'
+import { buildRadarOption } from './charts/radar'
+import { buildGraphOption, buildSankeyOption } from './charts/relation'
+import { chartInputSchema } from './charts/shared'
+import { buildStatRangeOption } from './charts/stat-range'
+
+export { chartInputSchema }
 
 const themes = {
   light: {
@@ -48,71 +58,37 @@ for (const [name, theme] of Object.entries(themes)) {
     echarts.registerTheme(name, theme)
 }
 
-interface TreeNode {
-  name: string
-  value: number
-  children?: TreeNode[]
-}
+type PlatformCanvas = ReturnType<NonNullable<Parameters<typeof echarts.setPlatformAPI>[0]['createCanvas']>>
 
-const treeNode: z.ZodType<TreeNode> = z.lazy(() => z.object({
-  name: z.string(),
-  value: z.number().finite(),
-  children: z.array(treeNode).optional(),
-}))
-
-const dimension = z.union([z.string(), z.number().finite()])
-const row = z.tuple([dimension, dimension])
-
-export const chartInputSchema = z.object({
-  title: z.string().describe('Chart title'),
-  type: z.enum(['bar', 'line', 'pie', 'scatter', 'funnel', 'tree', 'treemap', 'sunburst']),
-  seriesName: z.string().describe('Series name displayed in the legend'),
-  data: z.union([z.array(row), z.array(treeNode)])
-    .describe('Rows such as [["Apple", 100]]; tree charts use [{name: "A", value: 100, children: [{name: "A1", value: 40}]}].'),
-  xAxisName: z.string().optional().describe('First dimension name, including unit'),
-  yAxisName: z.string().optional().describe('Second dimension name, including unit'),
-  theme: z.enum(['light', 'dark', 'vintage', 'macarons']).default('light'),
+echarts.setPlatformAPI({
+  createCanvas: () => createCanvas(1, 1) as PlatformCanvas,
 })
 
-type ChartInput = z.input<typeof chartInputSchema>
+const optionBuilders: Record<ChartParsed['type'], (parsed: ChartParsed) => EChartsOption> = {
+  bar: buildSingleCartesianOption,
+  line: buildSingleCartesianOption,
+  scatter: buildSingleCartesianOption,
+  pie: parsed => buildProportionOption(parsed, 'pie'),
+  funnel: parsed => buildProportionOption(parsed, 'funnel'),
+  gauge: parsed => buildProportionOption(parsed, 'gauge'),
+  tree: parsed => buildHierarchyOption(parsed, 'tree'),
+  treemap: parsed => buildHierarchyOption(parsed, 'treemap'),
+  sunburst: parsed => buildHierarchyOption(parsed, 'sunburst'),
+  radar: buildRadarOption,
+  heatmap: buildHeatmapOption,
+  candlestick: parsed => buildStatRangeOption(parsed, 'candlestick'),
+  boxplot: parsed => buildStatRangeOption(parsed, 'boxplot'),
+  sankey: buildSankeyOption,
+  graph: buildGraphOption,
+}
 
 export function getChartOption(input: ChartInput): EChartsOption {
-  const { type, data, title, seriesName, xAxisName, yAxisName } = chartInputSchema.parse(input)
-  let series: SeriesOption
-  let xAxis: XAXisComponentOption | undefined
-  let yAxis: YAXisComponentOption | undefined
-
-  if (type === 'tree' || type === 'treemap' || type === 'sunburst') {
-    const nodes = z.array(treeNode).parse(data)
-    series = { type, data: nodes, name: seriesName, animation: false }
-  }
-  else if (type === 'pie' || type === 'funnel') {
-    const rows = z.array(z.tuple([dimension, z.number().finite()])).parse(data)
-    series = {
-      type,
-      data: rows.map(([name, value]) => ({ name: String(name), value })),
-      name: seriesName,
-      animation: false,
-    }
-  }
-  else {
-    const rows = z.array(row).parse(data)
-    if (rows.some(values => values.some((value, index) => typeof value !== typeof rows[0][index])))
-      throw new Error('Each chart dimension must contain only numbers or only strings')
-    xAxis = {
-      type: typeof rows[0]?.[0] === 'string' ? 'category' : 'value',
-      data: rows.map(values => values[0]),
-      name: xAxisName,
-    }
-    yAxis = {
-      type: typeof rows[0]?.[1] === 'string' ? 'category' : 'value',
-      data: typeof rows[0]?.[1] === 'string' ? rows.map(values => values[1]) : undefined,
-      name: yAxisName,
-    }
-    series = { type, data: rows, name: seriesName, animation: false, label: { show: rows.length < 16 } }
-  }
-
-  return { title: { text: title || 'Chart' }, animation: false, series: [series], xAxis, yAxis }
+  const parsed = chartInputSchema.parse(input)
+  if (parsed.series)
+    return buildMultiSeriesCartesian(parsed)
+  if (parsed.data === undefined)
+    throw new Error('Either data or series must be provided')
+  return optionBuilders[parsed.type](parsed)
 }
 
 export function renderChart(input: ChartInput): Buffer {

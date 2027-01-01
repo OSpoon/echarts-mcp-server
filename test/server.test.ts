@@ -44,9 +44,17 @@ it('serves independent HTTP clients, validates tools and saves PNGs', async () =
     const error = vi.spyOn(console, 'error').mockImplementation(() => {})
     const badRows = await clients[0].callTool({ name: 'get-chart', arguments: { ...chart, type: 'tree' } })
     expect(badRows.isError).toBe(true)
+    expect((badRows.content as { type: string, text: string }[])[0].text).toContain('Invalid chart input:')
+    const badRadar = await clients[0].callTool({
+      name: 'get-chart',
+      arguments: { title: 'Radar', type: 'radar', data: [{ name: 'A', value: [1, 2] }] },
+    })
+    expect(badRadar.isError).toBe(true)
+    expect((badRadar.content as { type: string, text: string }[])[0].text).toContain('Radar charts require non-empty indicators')
     vi.stubEnv('STORAGE_MODE', 'invalid')
     const storageFailure = await clients[0].callTool({ name: 'get-chart', arguments: chart })
     expect(storageFailure.isError).toBe(true)
+    expect((storageFailure.content as { type: string, text: string }[])[0].text).toBe('Failed to save chart image. Check server storage configuration.')
     expect(error).toHaveBeenCalled()
 
     expect((await fetch(base)).status).toBe(200)
@@ -105,4 +113,27 @@ it('exits with a failure status for an invalid HTTP port', () => {
   expect(result.status).toBe(1)
   expect(result.stderr).toContain('SERVER_PORT must be an integer')
   expect(result.stdout).toBe('')
+})
+
+it('returns HTTP 500 when MCP request handling fails', async () => {
+  const { McpServer } = await import('@modelcontextprotocol/sdk/server/mcp.js')
+  const connect = vi.spyOn(McpServer.prototype, 'connect').mockRejectedValueOnce(new Error('connect failed'))
+  const error = vi.spyOn(console, 'error').mockImplementation(() => {})
+  const server = createHttpApp().listen(0, '127.0.0.1')
+  await once(server, 'listening')
+  const base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`
+  try {
+    const response = await fetch(`${base}/mcp`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/list' }),
+    })
+    expect(response.status).toBe(500)
+    expect(await response.json()).toMatchObject({ error: { code: -32603, message: 'Internal server error' } })
+    expect(connect).toHaveBeenCalledOnce()
+    expect(error).toHaveBeenCalled()
+  }
+  finally {
+    await new Promise<void>((resolve, reject) => server.close(err => err ? reject(err) : resolve()))
+  }
 })
